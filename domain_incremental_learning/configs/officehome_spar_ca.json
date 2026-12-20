@@ -1,0 +1,32 @@
+{
+    "dataset": "officehome",
+    "task_name": [
+        "Art",
+        "Clipart",
+        "Product",
+        "Real_World"
+    ],
+    "init_cls": 65,
+    "increment": 65,
+    "total_sessions": 4,
+    "shuffle": false,
+    "model_name": "spar",
+    "net_type": "vit",
+    "backbone": "vit_base_patch16_224",
+    "epochs": 15,
+    "ca_epochs": 3,
+    "use_ca": true,
+    "bcb_lrscale": 0.05,
+    "lrate": 0.01,
+    "milestones": [
+        20
+    ],
+    "lrate_decay": 0.1,
+    "weight_decay": 0.0005,
+    "batch_size": 64,
+    "seed": [
+        1993
+    ],
+    "cosine_scale": 20.0,
+    "use_distill": false
+}

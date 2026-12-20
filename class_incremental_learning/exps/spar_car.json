@@ -1,0 +1,28 @@
+{
+    "prefix": "car",
+    "dataset": "car",
+    "shuffle": true,
+    "init_cls": 20,
+    "increment": 20,
+    "model_name": "spar",
+    "backbone_type": "vit_base_patch16_224_in21k",
+    "device": [
+        "0"
+    ],
+    "seed": [
+        1993
+    ],
+    "lrate": 0.03,
+    "weight_decay": 0.0005,
+    "lrate_decay": 0.1,
+    "batch_size": 64,
+    "epochs": 50,
+    "ca_epochs": 3,
+    "use_ca": false,
+    "milestones": [
+        40
+    ],
+    "bcb_lrscale": 0.04,
+    "cosine_scale": 20.0,
+    "use_distill": false
+}

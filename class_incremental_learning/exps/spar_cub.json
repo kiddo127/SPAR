@@ -1,0 +1,28 @@
+{
+    "prefix": "cub",
+    "dataset": "cub",
+    "shuffle": true,
+    "init_cls": 20,
+    "increment": 20,
+    "model_name": "spar",
+    "backbone_type": "vit_base_patch16_224_in21k",
+    "device": [
+        "0"
+    ],
+    "seed": [
+        1993
+    ],
+    "lrate": 0.02,
+    "weight_decay": 0.0005,
+    "lrate_decay": 0.1,
+    "batch_size": 64,
+    "epochs": 15,
+    "ca_epochs": 3,
+    "use_ca": false,
+    "milestones": [
+        100
+    ],
+    "bcb_lrscale": 0.01,
+    "cosine_scale": 20.0,
+    "use_distill": false
+}

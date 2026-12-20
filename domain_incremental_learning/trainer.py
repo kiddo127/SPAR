@@ -1,0 +1,129 @@
+import os
+import os.path
+import sys
+import logging
+import copy
+import time
+import torch
+import numpy as np
+from utils import factory
+from utils.data_manager import DataManager
+from utils.toolkit import count_parameters
+import torch.nn as nn
+
+
+def train(args):
+    seed_list = copy.deepcopy(args['seed'])
+    device = '0'
+
+    for seed in seed_list:
+        args['seed'] = seed
+        args['device'] = device
+        torch.backends.cudnn.deterministic = True
+        torch.backends.cudnn.benchmark = False
+        torch.manual_seed(seed)
+        if torch.cuda.is_available():
+            torch.cuda.manual_seed_all(seed)
+        _train(args)
+
+
+def _train(args):
+    logfilename = 'logs/{}_{}_{}_{}_{}_{}_'.format(args['seed'], args['model_name'], args['net_type'],
+                                                  args['dataset'], args['init_cls'], args['increment']) + time.strftime("%Y-%m-%d-%H:%M:%S", time.localtime())
+    os.makedirs(logfilename, exist_ok=True)
+    logging.basicConfig(
+        level=logging.INFO,
+        format='%(asctime)s [%(filename)s] => %(message)s',
+        handlers=[
+            logging.FileHandler(filename=logfilename + '.log'),
+            logging.StreamHandler(sys.stdout)
+        ]
+    )
+    print(logfilename)
+    args.update({"logfilename": logfilename})
+
+    _set_random(args['seed'])
+    _set_device(args)
+    print_args(args)
+    data_manager = DataManager(args['dataset'], args['shuffle'], args['seed'], args['init_cls'], args['increment'], args)
+    args['class_order'] = data_manager._class_order
+    model = factory.get_model(args['model_name'], args)
+
+    nn.init.ones_(model._network.backbone.norm.weight)
+    nn.init.zeros_(model._network.backbone.norm.bias)
+
+    acc_curve = {'top1': []}
+    acc_matrix = []
+
+    for task in range(data_manager.nb_tasks):
+        model.explore_task(data_manager)
+        for block in model._network.backbone.blocks:
+            block.mlp.add_task()
+            block.attn.add_task()
+        for name, param in model._network.backbone.named_parameters():
+            if 'lora_A' in name or 'lora_B' in name:
+                param.requires_grad = True
+            else:
+                param.requires_grad = False
+
+        logging.info('All params: {}'.format(count_parameters(model._network)))
+        logging.info('Trainable params: {}'.format(count_parameters(model._network, True)))
+        model.incremental_train(data_manager)
+        cnn_accy, _ = model.eval_task()
+        model.after_task()
+
+        eval_keys = [key for key in cnn_accy["grouped"].keys() if '-' in key]
+        cur_acc_curve = [cnn_accy["grouped"][key] for key in eval_keys]
+        acc_matrix.append(cur_acc_curve)
+
+        model_name = args['model_name'].upper() + '_' + args['net_type'].upper()
+
+        logging.info('{}: {}'.format(model_name, cnn_accy['grouped']))
+        acc_curve['top1'].append(cnn_accy['top1'])
+        logging.info('{} top1 curve: {}'.format(model_name, acc_curve['top1']))
+
+        acc_avg = np.mean(acc_curve['top1'])
+        logging.info('Average top1: {}'.format(acc_avg))
+
+    task_num = args["total_sessions"]
+    last_task_id = task_num - 1
+
+    if len(acc_matrix) > 0:
+        np_acc_table = np.zeros([task_num, task_num])
+        logging.info('Accuracy Matrix:')
+        for idx_x, line in enumerate(acc_matrix):
+            idx_y = len(line)
+            np_acc_table[idx_x, :idx_y] = np.array(line)
+            logging.info(np_acc_table[idx_x])
+        np_acc_table = np_acc_table.T
+        forgetting = np.mean((np.max(np_acc_table, axis=1) - np_acc_table[:, last_task_id])[:last_task_id])
+
+        logging.info('Forgetting (after last task): {}'.format(forgetting))
+
+
+def _set_device(args):
+    device_type = args['device']
+    gpus = []
+
+    for device in device_type:
+        if device_type == -1:
+            device = torch.device('cpu')
+        else:
+            device = torch.device('cuda:{}'.format(device))
+
+        gpus.append(device)
+
+    args['device'] = gpus
+
+
+def _set_random(seed=1):
+    torch.manual_seed(seed)
+    torch.cuda.manual_seed(seed)
+    torch.cuda.manual_seed_all(seed)
+    torch.backends.cudnn.deterministic = True
+    torch.backends.cudnn.benchmark = False
+
+
+def print_args(args):
+    for key, value in args.items():
+        logging.info('{}: {}'.format(key, value))

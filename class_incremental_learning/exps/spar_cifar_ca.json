@@ -1,0 +1,28 @@
+{
+    "prefix": "cifar_ca",
+    "dataset": "cifar224",
+    "shuffle": true,
+    "init_cls": 10,
+    "increment": 10,
+    "model_name": "spar",
+    "backbone_type": "vit_base_patch16_224_in21k",
+    "device": [
+        "0"
+    ],
+    "seed": [
+        1993
+    ],
+    "lrate": 0.005,
+    "weight_decay": 0.0005,
+    "lrate_decay": 0.1,
+    "batch_size": 64,
+    "epochs": 15,
+    "ca_epochs": 3,
+    "use_ca": true,
+    "milestones": [
+        100
+    ],
+    "bcb_lrscale": 0.04,
+    "cosine_scale": 20.0,
+    "use_distill": false
+}
